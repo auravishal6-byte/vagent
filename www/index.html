@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
+<meta name="theme-color" content="#0A0D13">
+<title>VAgent</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- ============ HOME ============ -->
+  <section class="screen" id="s-home">
+    <header class="topbar">
+      <div class="brand">
+        <span class="orb"></span>
+        <div>
+          <b>VAgent</b>
+          <small>Made by Vishal</small>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button class="icon-btn" id="btn-history" aria-label="History"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3.5 4.5V10H9"/><path d="M12 8.5v4l2.8 1.8"/></svg></button>
+        <button class="icon-btn" id="btn-settings" aria-label="Settings"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2.6l1.1 2.3 2.5-.5.6 2.5 2.4.8-.9 2.4 1.7 1.9-1.7 1.9.9 2.4-2.4.8-.6 2.5-2.5-.5L12 21.4l-1.1-2.3-2.5.5-.6-2.5-2.4-.8.9-2.4L4.6 12l1.7-1.9-.9-2.4 2.4-.8.6-2.5 2.5.5L12 2.6z"/></svg></button>
+      </div>
+    </header>
+
+    <main class="thread" id="thread">
+      <div class="hero">
+        <h1 id="greet">Namaste Vishal 🙏</h1>
+        <p id="greetSub">Bolo ya likho — kaam main karunga.</p>
+      </div>
+
+      <div class="chips" id="chips"></div>
+
+      <div class="msg bot">
+        <div class="avatar">V</div>
+        <div class="bubble">
+          <p id="introLine">Main ye kaam kar sakta hoon — koi bhi chip dabao ya seedha likho.</p>
+          <div class="cap-list" id="capList"></div>
+        </div>
+      </div>
+      <div class="try" id="tryList"></div>
+    </main>
+
+    <footer class="composer">
+      <div class="composer-inner">
+        <button class="mic" id="btn-mic" aria-label="Bolo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0"/><path d="M12 18v3"/></svg></button>
+        <input id="input" type="text" autocomplete="off" placeholder="Kya karna hai? Jaise: Amazon pe headphones search karo">
+        <button class="send" id="btn-send" aria-label="Bhejo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2.5 10.8 13.2M21.5 2.5 15 21l-4.2-7.8L3 9l18.5-6.5z"/></svg></button>
+      </div>
+      <div class="mode-line" id="modeLine">Fixed commands mode · AI brain off</div>
+    </footer>
+  </section>
+
+  <!-- ============ CONFIRM SHEET ============ -->
+  <section class="screen overlay" id="s-confirm">
+    <div class="scrim"></div>
+    <div class="sheet">
+      <div class="sheet-grab"></div>
+      <div class="sheet-head">
+        <span class="badge" id="cfBadge">WhatsApp</span>
+        <h2>Samajh gaya <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3ED598" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M4.5 12.5 9 17 19.5 6.5"/></svg></h2>
+        <p id="cfSub">Ye bhejne se pehle ek baar dekh lo</p>
+      </div>
+      <div class="rows" id="cfRows"></div>
+      <div class="note" id="cfNote">WhatsApp khulega — Send tum dabana. App khud se send nahi karta.</div>
+      <div class="sheet-btns">
+        <button class="btn primary" id="cfGo">Bhejo</button>
+        <button class="btn ghost" id="cfEdit">Badlo</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ ABILITIES ============ -->
+  <section class="screen" id="s-abilities">
+    <header class="topbar">
+      <button class="icon-btn back" data-back aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h2 class="page-title">Kya kar sakta hoon</h2>
+      <span class="spacer"></span>
+    </header>
+    <main class="page">
+      <div class="grid" id="abilityGrid"></div>
+      <h3 class="sec-title">Ye nahi karta — saaf baat</h3>
+      <ul class="limits">
+        <li><b>WhatsApp auto-reply</b> — Android rok deta hai. Main message taiyaar karke WhatsApp kholta hoon, Send tum dabate ho.</li>
+        <li><b>Bina poochhe payment</b> — kabhi nahi. Shopping sirf search kholta hoon.</li>
+        <li><b>Chupke se doosri app dekhna</b> — nahi. Jo tum bolte ho, wahi karta hoon.</li>
+      </ul>
+    </main>
+  </section>
+
+  <!-- ============ SETTINGS ============ -->
+  <section class="screen" id="s-settings">
+    <header class="topbar">
+      <button class="icon-btn back" data-back aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h2 class="page-title">Settings</h2>
+      <span class="spacer"></span>
+    </header>
+    <main class="page">
+      <div class="card">
+        <div class="card-head">
+          <h3>AI brain</h3>
+          <span class="pill" id="keyState">Off</span>
+        </div>
+        <p class="muted">Gemini ka free API key paste karo. Bina key ke fixed commands chalte hain.</p>
+        <label class="field">
+          <span>Gemini API key</span>
+          <input id="keyInput" type="password" placeholder="AIza..." autocomplete="off">
+        </label>
+        <div class="row-inline">
+          <button class="btn small primary" id="keySave">Save key</button>
+          <button class="btn small ghost" id="keyClear">Hatao</button>
+        </div>
+        <a class="link" id="keyHelp" href="https://aistudio.google.com/apikey">Free key banao → aistudio.google.com/apikey</a>
+        <label class="field">
+          <span>Model</span>
+          <input id="modelInput" type="text" placeholder="gemini-2.5-flash">
+        </label>
+      </div>
+
+      <div class="card">
+        <h3>Bhaasha</h3>
+        <div class="seg" id="langSeg">
+          <button data-lang="hi" class="on">Hinglish</button>
+          <button data-lang="en">English</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h3>Contacts</h3>
+          <button class="btn small ghost" id="addContact">+ Jodo</button>
+        </div>
+        <p class="muted">Naam se WhatsApp / call karne ke liye.</p>
+        <div id="contactList" class="contacts"></div>
+      </div>
+
+      <div class="card">
+        <h3>Awaaz</h3>
+        <label class="switch-row">
+          <span>Jawab bolo kar sunao</span>
+          <input type="checkbox" id="ttsToggle" checked>
+        </label>
+      </div>
+
+      <div class="card about">
+        <h3>About</h3>
+        <p class="muted">VAgent v1.0 · Made by Vishal</p>
+        <p class="muted">Actions Android intents se chalte hain — koi screen reading nahi, koi auto-reply nahi.</p>
+      </div>
+    </main>
+  </section>
+
+  <!-- ============ HISTORY ============ -->
+  <section class="screen" id="s-history">
+    <header class="topbar">
+      <button class="icon-btn back" data-back aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h2 class="page-title">History</h2>
+      <span class="spacer"></span>
+    </header>
+    <main class="page" id="historyList"></main>
+  </section>
+
+  <div class="toast" id="toast"></div>
+</div>
+<script src="parse.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
