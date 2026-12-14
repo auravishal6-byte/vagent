@@ -4,6 +4,18 @@
 
   function withCode(msg, code) { const e = new Error(msg); e.code = code; return e; }
 
+  // Google kitna rukne ko keh raha hai ("retryDelay":"12s" / "Please retry in 12.3s")
+  function retryMs(body) {
+    const t = String(body || '');
+    let m = t.match(/"retryDelay"\s*:\s*"([\d.]+)s"/);
+    if (m) return Math.round(parseFloat(m[1]) * 1000);
+    m = t.match(/retry in ([\d.]+)\s*s/i);
+    if (m) return Math.round(parseFloat(m[1]) * 1000);
+    return 0;
+  }
+  window.VGAI = window.VGAI || {};
+  window.VGAI._retryMs = retryMs;
+
   /* async bridge so the UI never freezes while a request is in flight */
   let HTTP_SEQ = 0;
   const HTTP_WAIT = {};
@@ -215,7 +227,8 @@
   }
 
   window.VGAI = { classifyOrChat: classifyOrChat, research: research, parseReport: parseReport, askImage: askImage,
-    _post: post, _textOf: textOf, _sourcesOf: sourcesOf, _errText: errText, _withCode: withCode, _http: httpAsync, _parse: parseBody };
+    _post: post, _textOf: textOf, _sourcesOf: sourcesOf, _errText: errText, _withCode: withCode, _http: httpAsync, _parse: parseBody,
+    _retryMs: retryMs };
 })();
 
 /* ===== v1.2: live model discovery, clear errors, research that works on the free tier ===== */
@@ -500,6 +513,8 @@
   window.VGAI.askImage = askImage;
   window.VGAI.model = () => AUTO;
   window.VGAI.models = listModels;
+  window.VGAI.modelsSync = () => MODELS;
+  window.VGAI._setAuto = m => { if (m) AUTO = m; };
   window.VGAI.testConnection = testConnection;
 })();
 
@@ -521,7 +536,12 @@
     if (!s) return;
     delete STREAM[id];
     if (status === 200) s.resolve(s.acc);
-    else s.reject(withCode(errText(status || 0, err || ''), status || 0));
+    else {
+      const e = withCode(errText(status || 0, err || ''), status || 0);
+      e.retryMs = A._retryMs ? A._retryMs(err || '') : 0;
+      e.raw = String(err || '').slice(0, 300);
+      s.reject(e);
+    }
   };
 
   function pumpSSE(chunkText, id) {
@@ -599,21 +619,38 @@
       contents: [{ role: 'user', parts: [{ text: (contacts ? 'Contacts: ' + contacts + '\n' : '') + text }] }],
       generationConfig: gen
     };
-    let m = model && model !== 'auto' ? model : (opts.savedModel || A.model() || await pickFast(key));
-    try {
-      return await streamGen(m, key, body, onDelta);
-    } catch (e) {
-      if (e.code === 404) {
-        const m2 = await pickFast(key);
-        if (m2 && m2 !== m) return streamGen(m2, key, body, onDelta);
+    const first = model && model !== 'auto' ? model : (opts.savedModel || A.model() || await pickFast(key));
+    let pool = (opts.models && opts.models.length) ? opts.models.slice() : null;
+    if (!pool) { try { pool = await A.models(key); } catch (e) { pool = []; } }
+    const ordered = [first].concat((pool || []).filter(x => x && x !== first)).slice(0, 4);
+    let lastErr = null, waits = [];
+    for (let i = 0; i < ordered.length; i++) {
+      const cand = ordered[i];
+      try {
+        const t = await streamGen(cand, key, body, onDelta);
+        if (A._setAuto) A._setAuto(cand);
+        return t;
+      } catch (e) {
+        lastErr = e;
+        if (e.code === 400 && /thinking|thought/i.test(String(e.message)) && !THINK_UNSUPPORTED) {
+          THINK_UNSUPPORTED = true;
+          delete body.generationConfig.thinkingConfig;
+          try {
+            const t = await streamGen(cand, key, body, onDelta);
+            if (A._setAuto) A._setAuto(cand);
+            return t;
+          } catch (e2) { lastErr = e2; }
+        }
+        if (lastErr.code === 429 || lastErr.code === 503) { waits.push(lastErr.retryMs || 0); continue; }
+        if (lastErr.code === 404) continue;
+        throw lastErr;
       }
-      if (e.code === 400 && /thinking|thought/i.test(String(e.message))) {
-        THINK_UNSUPPORTED = true;
-        delete body.generationConfig.thinkingConfig;
-        return streamGen(m, key, body, onDelta);
-      }
-      throw e;
     }
+    const waitMs = Math.min(90000, Math.max(3000, waits.length ? Math.max.apply(null, waits) : 8000));
+    const err = withCode('Free limit lag gayi', (lastErr && lastErr.code) || 429);
+    err.retryMs = waitMs;
+    err.allLimited = !!(lastErr && (lastErr.code === 429 || lastErr.code === 503));
+    throw err;
   }
 
   function scoreModel(n) {
