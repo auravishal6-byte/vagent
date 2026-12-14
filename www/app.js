@@ -585,7 +585,8 @@
     }
     if (!V.S.key) {
       settle('sent');
-      return V.push({ who: 'bot', text: 'Iske liye Gemini key chahiye', html: G.noKeyHTML() });
+      const hint = local && local.action === 'none' && local.say ? '<p>' + esc(local.say) + '</p>' : '';
+      return V.push({ who: 'bot', text: hint ? 'Thoda clear bolo' : 'Iske liye Gemini key chahiye', html: hint + G.noKeyHTML() });
     }
     /* 2) streaming reply: typing line first, words as they arrive */
     const m = thinking('…');
