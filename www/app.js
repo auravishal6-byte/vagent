@@ -247,6 +247,9 @@
   function renderSettings() {
     $('#keyInput').value = V.S.key || '';
     $('#modelInput').value = V.S.model === 'auto' ? 'auto' : (V.S.model || 'gemini-4-hydrogen');
+    const li = $('#limitInfo');
+    if (li) li.innerHTML = 'Free tier: har model pe lagbhag 10-15 request/minute aur din me ~250-1500. Ek model ki limit khatam ho to app khud dusra model try karta hai, phir khud wait karke dobara try karta hai — tumhe dobara likhna nahi padta.<br>Abhi ka model: <b>' +
+      esc(V.S.fastModel || (V.S.model === 'auto' ? 'auto (pehli baar chuna jayega)' : V.S.model)) + '</b>';
     const p = $('#keyState');
     p.textContent = V.S.key ? 'On' : 'Off';
     p.classList.toggle('on', !!V.S.key);
@@ -591,36 +594,66 @@
     /* 2) streaming reply: typing line first, words as they arrive */
     const m = thinking('…');
     setTyping(true);
-    let acc = '', mode = 'unknown', paintAt = 0, pendingPaint = false;
-    const paint = () => {
-      if (mode === 'text') E.updateMsg(m, '<p>' + esc(acc) + '</p>', acc);
-    };
-    const onDelta = (chunk, all) => {
-      acc = all;
-      if (mode === 'unknown' && acc.replace(/\s/g, '').length >= 4) {
-        mode = /^ACTION\s*:/i.test(acc.trim()) ? 'action' : 'text';
-        if (mode === 'action') E.updateMsg(m, G.progressHTML('Samajh raha hoon…', m.id));
-      }
-      if (mode === 'text') {
-        const now = Date.now();
-        if (now - paintAt > 70) { paintAt = now; paint(); }
-        else if (!pendingPaint) {
-          pendingPaint = true;
-          setTimeout(() => { pendingPaint = false; paintAt = Date.now(); paint(); }, 80);
+
+    const streamOnce = async () => {
+      let acc = '', mode = 'unknown', paintAt = 0, pendingPaint = false;
+      const paint = () => { if (mode === 'text') E.updateMsg(m, '<p>' + esc(acc) + '</p>', acc); };
+      const onDelta = (chunk, all) => {
+        acc = all;
+        if (mode === 'unknown' && acc.replace(/\s/g, '').length >= 4) {
+          mode = /^ACTION\s*:/i.test(acc.trim()) ? 'action' : 'text';
+          if (mode === 'action') E.updateMsg(m, G.progressHTML('Samajh raha hoon…', m.id));
         }
-      }
+        if (mode === 'text') {
+          const now = Date.now();
+          if (now - paintAt > 70) { paintAt = now; paint(); }
+          else if (!pendingPaint) {
+            pendingPaint = true;
+            setTimeout(() => { pendingPaint = false; paintAt = Date.now(); paint(); }, 80);
+          }
+        }
+      };
+      const full = await window.VGAI.streamChat(V.S.key, V.S.model, text,
+        { contacts: V.S.contacts, savedModel: V.S.fastModel, models: V.S.models }, onDelta);
+      return { full: full, acc: acc };
     };
 
+    let res = null, err = null, retried = false;
     try {
-      const full = await window.VGAI.streamChat(V.S.key, V.S.model, text, { contacts: V.S.contacts, savedModel: V.S.fastModel }, onDelta);
+      res = await streamOnce();
+    } catch (e) {
+      err = e;
+      if (e && e.retryMs && !retried) {
+        retried = true;
+        const secs = Math.max(1, Math.round(e.retryMs / 1000));
+        E.updateMsg(m, '<p>⏳ Free limit lag gayi — ' + secs + ' second me khud jawab aa jayega. Dobara likhna nahi padega.</p>', 'waiting');
+        await new Promise(r => setTimeout(r, e.retryMs + 700));
+        try { res = await streamOnce(); err = null; } catch (e2) { err = e2; }
+      }
+    }
+    if (!res) {
       setTyping(false);
-      try {
-        const used = window.VGAI.model && window.VGAI.model();
-        if (used) {
-          if (V.S.model === 'auto') { if (V.S.fastModel !== used) { V.S.fastModel = used; V.saveSettings(); } }
-          else if (used !== V.S.model) { V.S.model = used; V.saveSettings(); }
-        }
-      } catch (e) {}
+      settle('failed');
+      const secs2 = (err && err.retryMs) ? Math.max(1, Math.round(err.retryMs / 1000)) : 60;
+      const msg = (err && (err.allLimited || err.code === 429))
+        ? 'Free limit lag gayi Bhai — ' + secs2 + ' second baad khud try karo. Ya Settings me nayi free key daal do.'
+        : ((err && (err.message || String(err))) || 'Jawab nahi aaya.');
+      return E.updateMsg(m, '<p>' + esc(msg) + '</p>', 'error');
+    }
+    setTyping(false);
+    const full = res.full;
+    let acc = res.acc;
+    try {
+      const used = window.VGAI.model && window.VGAI.model();
+      if (used) {
+        if (V.S.model === 'auto') { if (V.S.fastModel !== used) { V.S.fastModel = used; V.saveSettings(); } }
+        else if (used !== V.S.model) { V.S.model = used; V.saveSettings(); }
+      }
+      if (!V.S.models || !V.S.models.length) {
+        const l = window.VGAI.modelsSync && window.VGAI.modelsSync();
+        if (l && l.length) { V.S.models = l.slice(0, 8); V.saveSettings(); }
+      }
+    } catch (e) {}
       const raw = String(full || acc || '').trim();
 
       if (/^ACTION\s*:/i.test(raw)) {
@@ -662,14 +695,9 @@
         }
       }
 
-      const reply = raw || 'Samajh nahi aaya, phir bolo?';
-      settle('sent');
-      E.updateMsg(m, '<p>' + esc(reply) + '</p>', reply);
-    } catch (err) {
-      setTyping(false);
-      settle('failed');
-      E.updateMsg(m, '<p>' + esc(err.message || String(err)) + '</p>', 'error');
-    }
+    const reply = raw || 'Samajh nahi aaya, phir bolo?';
+    settle('sent');
+    E.updateMsg(m, '<p>' + esc(reply) + '</p>', reply);
   };
 
   function sendImage(dataUrl, caption) {
